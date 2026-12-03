@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import readline from 'node:readline'
-import { generateModel, generateEnum, generateRegistry, type PrismaModel, type PrismaEnum } from './parser'
+import { generateModel, generateEnum, generateRegistry, generateScalarsModule, type PrismaModel, type PrismaEnum } from './parser'
 
 // ---------------------------------------------------------------------------
 // DMMF types (subset of the full Prisma DMMF)
@@ -163,6 +163,8 @@ function generateFiles(manifest: GeneratorManifest, outputDir: string): void {
     fs.writeFileSync(path.join(outputDir, `${enm.name}.ts`), code)
   }
 
+  fs.writeFileSync(path.join(outputDir, 'PrismaScalars.ts'), generateScalarsModule())
+
   const indexCode = generateRegistry(models, enums)
   fs.writeFileSync(path.join(outputDir, 'index.ts'), indexCode)
 }
@@ -206,30 +208,33 @@ function dmmfFieldToPrismaField(field: DMMFField, enumNames: Set<string>): Prism
   }
 }
 
-function dmmfDefaultToString(def: { name: string; args: any[] }): string {
+/**
+ * Render a DMMF default as Prisma schema syntax for parseDefaultValue.
+ * Literal strings are JSON-quoted so embedded quotes survive (Json defaults);
+ * dbgenerated() is kept as a function so it is left to the database.
+ */
+function dmmfDefaultToString(def: unknown): string {
   if (typeof def !== 'object' || def === null) {
-    if (typeof def === 'string') return `"${def}"`;
-    return String(def);
+    if (typeof def === 'string') return JSON.stringify(def)
+    return String(def)
   }
 
-  switch (def.name) {
+  const fn = def as { name?: string; args?: unknown[] }
+  switch (fn.name) {
     case 'autoincrement':
-      return 'autoincrement()'
     case 'now':
-      return 'now()'
     case 'uuid':
-      return 'uuid()'
     case 'cuid':
-      return 'cuid()'
     case 'nanoid':
-      return 'nanoid()'
+    case 'dbgenerated':
+      return `${fn.name}()`
     default: {
-      if (def.args && def.args.length === 1) {
-        const arg = def.args[0]
-        if (typeof arg === 'string') return `"${arg}"`
+      if (fn.args && fn.args.length === 1) {
+        const arg = fn.args[0]
+        if (typeof arg === 'string') return JSON.stringify(arg)
         return String(arg)
       }
-      return def.name || String(def);
+      return fn.name ? `${fn.name}()` : String(def)
     }
   }
 }

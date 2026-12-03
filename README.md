@@ -215,10 +215,12 @@ Key details:
 | `Float` | `Number` |
 | `Boolean` | `Boolean` |
 | `DateTime` | `Date` |
-| `Json` | `Object` |
-| `Bytes` | `String` |
-| `BigInt` | `Number` |
-| `Decimal` | `Number` |
+| `BigInt` | `PrismaBigInt` (`bigint`, or a safe-integer number) |
+| `Decimal` | `PrismaDecimal` (finite number, numeric string or `Prisma.Decimal`) |
+| `Json` | `PrismaJson` (any JSON value: object, array, string, number, boolean) |
+| `Bytes` | `PrismaBytes` (`Uint8Array`, including `Buffer`) |
+
+Prisma returns `bigint`, `Decimal` objects, `Uint8Array` and arbitrary JSON values for these columns, which no built-in ModelCore type describes. `PrismaBigInt`, `PrismaDecimal`, `PrismaJson` and `PrismaBytes` are small custom types in a generated `PrismaScalars.ts` module, used as `{ type: PrismaJson, coerce: true, afterChecks: unwrapPrismaScalar }`. Each checks one value in constant time and stores the original value, not a wrapper. A `Json` column's content and shape is application policy: validate it in your own code, or replace the field's config with a precise one.
 
 **Schema rules:**
 
@@ -232,6 +234,10 @@ Key details:
 | Relation field (model type) | `optional: true, coerce: true` |
 | `@default("value")` | `default: "value"` |
 | `@default(now())` | `default: () => new Date()` |
+| `@default(1)` on `BigInt` | `default: BigInt("1")` |
+| `@default("0.00")` on `Decimal` | `default: "0.00"` (exact digits) |
+| `@default("{}")` / `@default("[]")` on `Json` | `default: () => ({})` / `() => ([])` (fresh value per instance) |
+| `@default(dbgenerated(...))` | none; the database applies it |
 
 ### Registry (`src/models/generated/index.ts`)
 
